@@ -1,0 +1,146 @@
+openapi: 3.0.3
+info:
+  title: Vehicle Service
+  version: 1.0.0
+  description: |
+    CRUD API for vehicles. VINs are case-insensitive: `abc123` and `ABC123`
+    are the same vehicle.
+
+    Error codes: **400** when the body can't be read as a JSON object,
+    **422** when it can but fields are invalid, **404** for an unknown VIN,
+    **409** when creating a VIN that already exists.
+paths:
+  /vehicle:
+    get:
+      summary: List all vehicles
+      responses:
+        "200":
+          description: Every vehicle, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Vehicle" }
+    post:
+      summary: Create a vehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: A vehicle with this VIN already exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /vehicle/{vin}:
+    parameters:
+      - name: vin
+        in: path
+        required: true
+        description: The vehicle's VIN (any letter case)
+        schema: { type: string, example: 1HGCM82633A004352 }
+    get:
+      summary: Get one vehicle
+      responses:
+        "200":
+          description: The vehicle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      summary: Replace a vehicle's details
+      description: Every field is required except `vin`, which comes from the URL. If `vin` is sent, it must match the URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleInput" }
+      responses:
+        "200":
+          description: The updated vehicle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+    delete:
+      summary: Delete a vehicle
+      responses:
+        "204": { description: "Deleted (no response body)" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  schemas:
+    VehicleInput:
+      type: object
+      additionalProperties: false
+      required: [vin, manufacturer_name, description, horse_power, model_name, model_year, purchase_price, fuel_type]
+      properties:
+        vin: { type: string, pattern: "^[A-Za-z0-9]{1,17}$", example: 1HGCM82633A004352 }
+        manufacturer_name: { type: string, example: Honda }
+        description: { type: string, example: "Silver sedan" }
+        horse_power: { type: integer, minimum: 1, example: 240 }
+        model_name: { type: string, example: Accord }
+        model_year: { type: integer, minimum: 1, example: 2003 }
+        purchase_price:
+          description: Up to 2 decimal places. A JSON number or a numeric string.
+          oneOf:
+            - { type: number, minimum: 0 }
+            - { type: string }
+          example: 12500.50
+        fuel_type: { type: string, example: Gasoline }
+    Vehicle:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        vin: { type: string, example: 1HGCM82633A004352 }
+        manufacturer_name: { type: string, example: Honda }
+        description: { type: string, example: "Silver sedan" }
+        horse_power: { type: integer, example: 240 }
+        model_name: { type: string, example: Accord }
+        model_year: { type: integer, example: 2003 }
+        purchase_price: { type: string, description: "Exact decimal as a string", example: "12500.50" }
+        fuel_type: { type: string, example: Gasoline }
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+  responses:
+    BadRequest:
+      description: The body is empty, not valid JSON, or not a JSON object
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Request body could not be parsed as JSON }
+    Invalid:
+      description: The body is a JSON object but some fields are invalid
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: Vehicle is invalid
+            details:
+              - { field: horse_power, message: must be an integer }
+    NotFound:
+      description: No vehicle has this VIN
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: No vehicle with VIN ABC123 }

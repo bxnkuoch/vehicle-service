@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Vehicle Service API</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+  <style>
+    .swagger-ui .info .description { display: none; }
+    /* Show only the server's real response, not the example response. */
+    .swagger-ui .responses-inner > table.responses-table,
+    .swagger-ui .responses-inner > div > h4 { display: none; }
+    /* Nothing to show until a request has been sent. */
+    .swagger-ui .responses-wrapper:not(:has(.live-responses-table, .error-line)) { display: none; }
+    .swagger-ui .error-line { margin: 0; color: #c62828; font: bold 14px sans-serif; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    // Example: "Error 422: Vehicle is invalid (horse_power must be an integer)"
+    function errorText(response) {
+      const status = response.get("status");
+      try {
+        const { error, details = [] } = JSON.parse(response.get("text"));
+        const reasons = details.map((d) => `${d.field} ${d.message}`).join(", ");
+        return `Error ${status}: ${error}` + (reasons ? ` (${reasons})` : "");
+      } catch {
+        return `Error ${status}`;
+      }
+    }
+
+    // For errors, show one line instead of Swagger UI's full response box.
+    const ShortErrorsPlugin = {
+      wrapComponents: {
+        liveResponse: (Original, { React }) => (props) =>
+          props.response && props.response.get("status") >= 400
+            ? React.createElement("p", { className: "error-line", role: "alert" }, errorText(props.response))
+            : React.createElement(Original, props),
+      },
+    };
+
+    SwaggerUIBundle({
+      url: "/static/openapi.yaml",
+      dom_id: "#swagger-ui",
+      defaultModelsExpandDepth: -1, // hide the Schemas section
+      plugins: [ShortErrorsPlugin],
+    });
+  </script>
+</body>
+</html>
